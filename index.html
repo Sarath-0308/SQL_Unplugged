@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Query Corner: a SQL Server blog</title>
+<title>SQL Unplugged: a SQL Server blog</title>
 <meta name="claude:search" content="A blog about Microsoft SQL Server with a welcoming home page and animated article cards. Readers search, filter by topic and open articles with T-SQL examples.">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;800&family=Nunito:wght@400;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <style>
@@ -78,11 +78,11 @@ footer .wrap{display:flex;flex-direction:column;gap:6px;align-items:center;text-
 </head>
 <body>
 <div id="bar"></div>
-<header><div class="wrap"><a class="brand" href="#home">Query Corner</a><nav><a href="#home" data-nav="All">Home</a><a href="#home" data-nav="Performance">Performance</a><a href="#home" data-nav="T-SQL">T-SQL</a><a href="#home" data-nav="Administration">Administration</a></nav></div></header>
+<header><div class="wrap"><a class="brand" href="#home">SQL Unplugged</a><nav><a href="#home" data-nav="All">Home</a><a href="#home" data-nav="Performance">Performance</a><a href="#home" data-nav="T-SQL">T-SQL</a><a href="#home" data-nav="Administration">Administration</a></nav></div></header>
 <div class="wrap">
 <main id="app"></main>
 </div>
-<footer><div class="wrap">© 2026 Query Corner</div></footer>
+<footer><div class="wrap">© 2026 SQL Unplugged</div></footer>
 <script>
 // Paste your writing into "s": [heading, text, optional SQL]
 const soon=[["Your heading","Your content for this topic goes here."]];
@@ -105,7 +105,7 @@ function home(){
   <div class="tools"><input id="q" placeholder="Search articles" aria-label="Search articles">${["All",...new Set(posts.map(p=>p.cat))].map(c=>`<button data-c="${c}" aria-pressed="${c==cat}">${c}</button>`).join("")}</div><div class="grid" id="grid"></div>`;
   const box=document.getElementById("q");box.value=q;box.oninput=()=>{q=box.value;cards()};
   app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;app.querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-pressed",x==b));cards()});
-  const text="SELECT greeting\nFROM   dbo.QueryCorner\nWHERE  visitor = 'You';",el=document.getElementById("typed");
+  const text="SELECT greeting\nFROM   dbo.SqlUnplugged\nWHERE  visitor = 'You';",el=document.getElementById("typed");
   const hero=app.querySelector(".hero"),res=document.getElementById("res"),h=hero.querySelector("h1");
   h.innerHTML=h.textContent.split(" ").map((w,n)=>`<span class="word" style="animation-delay:${n*140}ms">${w}</span>`).join(" ");
   ["SELECT","JOIN","INDEX","WHERE","GROUP BY","{ }","COMMIT","TOP 10"].forEach((w,n)=>hero.insertAdjacentHTML("beforeend",`<i class="float" aria-hidden="true" style="left:${n*12+3}%;animation-duration:${9+n%4*2}s;animation-delay:-${n*1.7}s">${w}</i>`));
