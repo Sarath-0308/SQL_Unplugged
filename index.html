@@ -62,6 +62,18 @@ header nav a{background:none;color:var(--ink);text-decoration:none}
 header nav a:hover{color:#db2777}
 footer{background:linear-gradient(120deg,#4c1d95,#be185d,#c2410c);color:#fff;padding:10px 0;font-size:.85rem}
 footer .wrap{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center}
+.hero{position:relative;overflow:hidden;isolation:isolate}
+.hero>div{position:relative;z-index:1;min-width:0}
+.hero::before,.hero::after{content:"";position:absolute;width:320px;height:320px;border-radius:50%;filter:blur(50px);z-index:-1;animation:drift 9s ease-in-out infinite alternate}
+.hero::before{background:#22d3ee88;top:-120px;left:-80px}
+.hero::after{background:#fbbf2488;bottom:-140px;right:-60px;animation-delay:-4s}
+@keyframes drift{to{transform:translate(120px,70px) scale(1.35)}}
+.word{display:inline-block;animation:drop .8s cubic-bezier(.2,1.8,.4,1) backwards}
+@keyframes drop{from{opacity:0;transform:translateY(-50px) rotate(-12deg) scale(.6)}}
+.float{position:absolute;bottom:-30px;font:normal 14px "JetBrains Mono",monospace;color:#ffffff77;pointer-events:none;animation:rise linear infinite}
+@keyframes rise{to{transform:translateY(-520px) rotate(25deg);opacity:0}}
+#typed{transform:perspective(800px) rotateY(calc(var(--px,0)*14deg)) rotateX(calc(var(--py,0)*-14deg));transition:transform .15s;box-shadow:0 20px 45px #0006;animation:glow 4s ease-in-out infinite;white-space:pre-wrap}
+@keyframes glow{50%{box-shadow:0 20px 55px #22d3eeaa}}
 </style>
 </head>
 <body>
@@ -94,7 +106,18 @@ function home(){
   const box=document.getElementById("q");box.value=q;box.oninput=()=>{q=box.value;cards()};
   app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;app.querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-pressed",x==b));cards()});
   const text="SELECT greeting\nFROM   dbo.QueryCorner\nWHERE  visitor = 'You';",el=document.getElementById("typed");
-  let i=0;timer=setInterval(()=>{el.textContent=text.slice(0,++i);if(i>=text.length){clearInterval(timer);document.getElementById("res").classList.add("on")}},40);
+  const hero=app.querySelector(".hero"),res=document.getElementById("res"),h=hero.querySelector("h1");
+  h.innerHTML=h.textContent.split(" ").map((w,n)=>`<span class="word" style="animation-delay:${n*140}ms">${w}</span>`).join(" ");
+  ["SELECT","JOIN","INDEX","WHERE","GROUP BY","{ }","COMMIT","TOP 10"].forEach((w,n)=>hero.insertAdjacentHTML("beforeend",`<i class="float" aria-hidden="true" style="left:${n*12+3}%;animation-duration:${9+n%4*2}s;animation-delay:-${n*1.7}s">${w}</i>`));
+  hero.onpointermove=e=>{const b=hero.getBoundingClientRect();hero.style.setProperty("--px",(e.clientX-b.left)/b.width-.5);hero.style.setProperty("--py",(e.clientY-b.top)/b.height-.5)};
+  const msgs=["👋 (1 row affected) Glad you’re here.","🚀 Query completed. Let’s learn.","💡 1 new idea inserted."];
+  let i=0,m=0;
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches){el.textContent=text;res.classList.add("on")}
+  else timer=setInterval(()=>{
+    i++;el.textContent=text.slice(0,i)+(i<text.length?"▌":"");
+    if(i==text.length){res.textContent=msgs[m++%msgs.length];res.classList.add("on")}
+    if(i>text.length+75){i=0;res.classList.remove("on")}
+  },40);
   cards();
 }
 function route(){
