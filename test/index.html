@@ -177,6 +177,13 @@ header nav a{padding:6px 7px;white-space:nowrap}
 .ctl button{padding:6px 11px;font-size:.8rem}
 .cap{padding:10px;gap:2px;line-height:1.35}
 }
+.wait{display:flex;flex-direction:column;border-radius:10px;padding:8px 10px;background:#d2a46433;border:1px solid #d2a464;overflow-wrap:anywhere}
+.wait b{font:700 12px "JetBrains Mono",monospace}
+.waiting .packet rect{fill:#e8705a}
+.waiting .n.on rect,.waiting .n.on path{stroke:#e8705a;stroke-width:5}
+.tag{align-self:flex-start;background:var(--ink);color:var(--bg);border-radius:99px;padding:3px 12px;font-size:.8rem}
+.confetti{position:fixed;top:-30px;z-index:9;pointer-events:none;font-style:normal;font-size:22px;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 </style>
 </head>
 <body>
@@ -216,12 +223,12 @@ const flows={
 SELECT:[
 ["client","The application sends a SELECT."],["protocol","The request travels in TDS packets."],["plan","SQL Server looks for a cached plan. None yet."],["parser","The parser checks the syntax of the query."],["algebrizer","The algebrizer checks that tables and columns exist and resolves their data types."],["optimizer","The optimizer picks a plan and caches it."],["executor","The query executor runs the plan."],["access","Access methods work out which pages are needed."],["data","The page is not in the data cache."],["mdf","The page is read from the data file."],["data","The page stays in memory for next time."],["client","The rows are returned."]],
 UPDATE:[
-["client","The application sends an UPDATE (autocommit)."],["protocol","The request travels in TDS packets."],["plan","A cached plan is reused."],["executor","The query executor runs the plan."],["access","Access methods locate the row."],["lock","The lock manager protects the data."],["data","The page is loaded if needed and changed in memory."],["txn","The transaction manager handles the commit."],["logm","The log manager flushes the log records."],["ldf","The records are safely in the log file."],["client","Success is reported."],["ckpt","🎉 Surprise unlocked! Later, a checkpoint starts. Our changed page is still a dirty page."],
-["data","The checkpoint finds dirty pages: changed in memory, not yet in the data file."],
-["mdf","It writes them to the data files. The log was already written first."],
-["data","The page stays in memory, now clean. Recovery after a restart is shorter."],
-["lazy","🎉 Another surprise! If memory runs low, the lazy writer wakes up."],
-["data","It removes pages not used recently. A dirty one is written to disk first."]]};
+["client","The application sends an UPDATE (autocommit)."],["protocol","The request travels in TDS packets."],["plan","A cached plan is reused."],["executor","The query executor runs the plan."],["access","Access methods locate the row."],["lock","The lock manager protects the data."],["data","The page is loaded if needed and changed in memory."],["txn","The transaction manager handles the commit."],["logm","The log manager flushes the log records."],["ldf","The records are safely in the log file."],["client","UPDATE completed! Your application gets the success message. The query is done and waits for nothing below."],["ckpt","🎉 Surprise unlocked! Your update is safe in the log, but the data file may still hold the old value. The changed page in memory is a dirty page. Later, a checkpoint starts."],
+["data","The checkpoint collects the dirty pages of the database, including pages changed by other queries."],
+["mdf","It writes them to the data files. Now the file has the new value. The log always goes first (write-ahead logging)."],
+["data","The page stays in memory, now clean, so the next read is fast. After a crash there is less to redo."],
+["lazy","🎉 Another surprise! The lazy writer is different: it cares about free memory, not recovery. It acts when memory runs short."],
+["data","It drops pages not used recently to free space. A clean page is simply removed; a dirty one is written to disk first."]]};
 function diagram(){
   const group=(t,y,ht,c)=>`<rect x="20" y="${y}" width="360" height="${ht}" rx="16" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-width="2"/><text x="34" y="${y+22}" class="gt">${t}</text>`;
   const node=([id,[label,x,y,w,ht]])=>{
@@ -235,17 +242,67 @@ function diagram(){
 const examples={
 SELECT:["SELECT Biryani FROM dbo.Menu;",["“One biryani, fast. I skipped breakfast.”","The waiter writes it down and runs to the kitchen.","“Have we cooked this before?” Blank faces all round.","“Spelled right? A sentence that makes sense? Miracle.”","“Biryani is on the menu, and Menu is real. Proceed.”","Chef: “One pot, or search every vessel? One pot.” Recipe saved.","“Recipe received. Apron on. Stand back.”","The shelf expert: “Third rack, behind the pickle.”","Counter check: only an empty plate.","The long walk to the storeroom. Everyone sighs.","A full pot now sits on the counter. Smart.","Served hot! Customer forgets to say thank you."]],
 UPDATE:["UPDATE dbo.Orders SET Extra = 'Leg piece' WHERE TableNo = 5;",["Table 5: “Actually, add a leg piece.”","The waiter rolls his eyes, politely.","“Customers changing orders? We have a recipe for that.”","“On it. No drama.”","Finding table 5 among all the hungry people.","“Hands off! This order is being changed.”","Leg piece added on the counter. Smells final.","Manager: “All of it, or none of it.”","Writing it in the order book, quickly.","In ink. Table 5 cannot deny it later.","“Your leg piece is confirmed, sir.”","The cleaner arrives, right on schedule.","“Who left this unwashed plate?” That is our dirty page.","Storeroom register updated. Very satisfying.","The plate stays on the counter, now sparkling.","Manager: “There is no space on this counter!”","“Nobody touched this dish in ages. Out!”"]]};
-let ptimer,watcher;
+// Possible wait types, keyed by step number (the first step is 0)
+const waits={
+SELECT:{5:["RESOURCE_SEMAPHORE_QUERY_COMPILE","Many queries are compiling and this one waits for compile memory."],
+6:["RESOURCE_SEMAPHORE","Waiting for a memory grant, usually for large sorts or hashes."],
+7:["LCK_M_S","Another session is changing the row, so the reader waits for a shared lock."],
+9:["PAGEIOLATCH_SH","Waiting for the page to arrive from disk into memory."],
+11:["ASYNC_NETWORK_IO","SQL Server is waiting for the application to take the rows."]},
+UPDATE:{5:["LCK_M_U / LCK_M_X","Another session holds a conflicting lock. This is blocking."],
+6:["PAGEIOLATCH_EX / PAGELATCH_EX","IO latch: the page is coming from disk. Page latch: others want the same page in memory."],
+8:["LOGBUFFER","Waiting for free space in the log buffer."],
+9:["WRITELOG","The commit waits for the log records to reach disk."]}};
+let ptimer,watcher,ac,muted=false,quietUntil=0;
+// Short sounds made in the browser, no audio files needed
+function beep(notes,len){
+  if(muted||!ac)return;
+  // Take turns: the marimba rests while a step sound plays
+  const wait=.24;
+  quietUntil=ac.currentTime+wait+notes.length*len+len*.6+.2;
+  notes.forEach((hz,k)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+wait+k*len;
+    o.type="triangle";o.frequency.value=hz;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+len*1.6);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len*1.6)});
+}
+// Duck quack for each new step
+function quack(){
+  if(muted||!ac)return;
+  const now=ac.currentTime+.2;
+  quietUntil=now+.45;
+  [[0,.12,300],[.15,.15,280]].forEach(([d,len,end])=>{const o=ac.createOscillator(),g=ac.createGain(),t=now+d;
+    o.type="sawtooth";o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(end,t+len);
+    g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)});
+}
+// "Robot thinking" while the animation is playing
+let chain;
+function chainStart(){
+  clearInterval(chain);let k=0;
+  chain=setInterval(()=>{
+    if(muted||!ac||ac.currentTime<quietUntil)return;
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+    const hz=[800,500,1100,650,0][k++%5];
+    if(!hz)return;
+    o.type="square";o.frequency.value=hz;
+    g.gain.setValueAtTime(.045,t);g.gain.exponentialRampToValueAtTime(.001,t+.07);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.07);
+  },120);
+}
+function party(){
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  for(let k=0;k<40;k++){const s=document.createElement("i");s.className="confetti";s.textContent=["🎉","✨","🎊","⭐"][k%4];
+    s.style.left=Math.random()*94+"vw";s.style.animationDelay=Math.random()*.5+"s";document.body.append(s);setTimeout(()=>s.remove(),3000)}
+}
 function player(){
-  clearInterval(ptimer);if(watcher)watcher.disconnect();
+  clearInterval(ptimer);clearInterval(chain);if(watcher)watcher.disconnect();
   if(location.hash!="#architecture")return;
   const box=document.createElement("section");
-  box.innerHTML=`<h2>Watch it happen</h2><div class="ctl">${Object.keys(flows).map(k=>`<button data-f="${k}">${k}</button>`).join("")}<button data-a="back">Back</button><button data-a="play">Play</button><button data-a="next">Next</button></div><div class="stage">${diagram()}<div class="side"><div class="cap" aria-live="polite"></div></div></div>`;
+  box.innerHTML=`<h2>Watch it happen</h2><div class="ctl">${Object.keys(flows).map(k=>`<button data-f="${k}">${k}</button>`).join("")}<button data-a="back">Back</button><button data-a="play">Play</button><button data-a="next">Next</button><button data-a="sound">🔊 Sound on</button></div><div class="stage">${diagram()}<div class="side"><div class="cap" aria-live="polite"></div></div></div>`;
   app.querySelector("article").lastElementChild.before(box);
   let f="SELECT",i=0,moved=false;
   const play=box.querySelector('[data-a="play"]'),svg=box.querySelector("svg"),trail=svg.querySelector(".trail");
   const point=id=>{const [,x,y,w]=N[id];return [x+w/2,y]};
-  const stop=()=>{clearInterval(ptimer);play.textContent="Play"};
+  const stop=()=>{clearInterval(ptimer);clearInterval(chain);play.textContent="Play"};
   const show=()=>{
     const steps=flows[f],[id,text]=steps[i],[x,y]=point(id),seen=steps.slice(0,i).map(s=>s[0]);
     svg.querySelectorAll(".n").forEach(g=>{g.classList.toggle("on",g.dataset.n==id);g.classList.toggle("seen",seen.includes(g.dataset.n))});
@@ -254,29 +311,41 @@ function player(){
     trail.setAttribute("d",i?`M${point(steps[i-1][0])}L${x},${y}`:"");
     const name=k=>N[k][0].replace("|"," "),cap=box.querySelector(".cap"),[,nx,ny,nw]=N[id],[query,jokes]=examples[f];
     cap.innerHTML=`<code>${query}</code><small>Step ${i+1} of ${steps.length}</small><strong>${i?name(steps[i-1][0])+" → ":"Start: "}${name(id)}</strong><span>${text}</span><em>😄 ${jokes[i]}</em>`;
+    const wait=waits[f][i];
+    if(wait)cap.insertAdjacentHTML("beforeend",`<div class="wait"><b>⏳ May wait: ${wait[0]}</b><span>${wait[1]}</span></div>`);
+    svg.classList.toggle("waiting",!!wait);
     cap.classList.remove("pop");void cap.offsetWidth;cap.classList.add("pop");
     svg.querySelector(".lead").setAttribute("d",`M${nx+nw} ${ny+8}H400`);
     svg.querySelectorAll('[data-n="ckpt"],[data-n="lazy"]').forEach(g=>g.classList.toggle("open",steps.slice(0,i+1).some(s=>s[0]==g.dataset.n)));
     const at=(ny+8)*svg.clientHeight/600,top=Math.max(0,Math.min(at-40,svg.clientHeight-cap.offsetHeight));
     cap.style.setProperty("--top",top+"px");cap.style.setProperty("--a",at-top+"px");
     if(moved){const r=svg.querySelector(".n.on").getBoundingClientRect();if(r.top<130||r.bottom>innerHeight-(innerWidth<=700?cap.offsetHeight+20:60))scrollBy({top:r.top-innerHeight*.35,behavior:"smooth"})}
+    if(moved){
+      if(i==steps.length-1){stop();beep([523,659,784,1047,784,1047],.13);party()}
+      else if(f=="UPDATE"&&i==10){beep([659,880],.14);party()}
+      else if(i)quack();
+      else beep([392,523,659],.11);
+    }
+    const tag=i==steps.length-1?"🎉 Session complete":f=="UPDATE"&&i==10?"✅ UPDATE completed":f=="UPDATE"&&i>10?"🎁 After the update, in the background":"";
+    if(tag)cap.insertAdjacentHTML("afterbegin",`<b class="tag">${tag}</b>`);
     moved=true;
     box.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f==f));
   };
   const start=()=>{
     stop();if(i==flows[f].length-1)i=0;
-    play.textContent="Pause";show();
+    play.textContent="Pause";show();chainStart();
     ptimer=setInterval(()=>{if(i<flows[f].length-1){i++;show()}else stop()},6000);
   };
   const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
   box.onclick=e=>{
     const d=e.target.dataset;
+    if(e.target.tagName=="BUTTON"&&window.AudioContext){ac=ac||new AudioContext();ac.resume()}
+    if(d.a=="sound"){muted=!muted;e.target.textContent=muted?"🔇 Sound off":"🔊 Sound on";return}
     if(d.f){stop();f=d.f;i=0;still?show():start()}
     else if(d.a=="play"){play.textContent=="Pause"?stop():start()}
     else if(d.a){stop();i=Math.max(0,Math.min(flows[f].length-1,i+(d.a=="next"?1:-1)));show()}
   };
   show();
-  if(!still){watcher=new IntersectionObserver(es=>{if(es[0].isIntersecting){watcher.disconnect();start()}},{threshold:.4});watcher.observe(svg)}
 }
 const app=document.getElementById("app"),esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 let cat="All",q="",timer;
