@@ -185,6 +185,7 @@ header nav a{padding:6px 7px;white-space:nowrap}
 .confetti{position:fixed;top:-30px;z-index:9;pointer-events:none;font-style:normal;font-size:22px;animation:fall 2.2s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 article section{scroll-margin-top:110px}
+.done .pipe,.done .trail,.done .lead,.done .n.on{animation:none}
 </style>
 </head>
 <body>
@@ -215,7 +216,7 @@ posts.unshift({id:"architecture",t:"SQL Server Architecture",cat:"Architecture",
 ["One more thing…","<details class='gift'><summary>🎁 Surprise: what happens after “success”? Tap to open</summary><p><b>Dirty pages (unwashed plates):</b> changed in the buffer pool but not yet written to the data file. The log, written first, protects the change.</p><p><b>Checkpoint (scheduled cleaner):</b> writes a database’s dirty pages to the data files from time to time. The pages stay in memory, now clean, and recovery gets shorter.</p><p><b>Lazy writer (manager who needs space):</b> frees memory when it runs short, removing pages not used recently. Dirty ones are written to disk first.</p></details>"],
 ["The bill, please","Waiter carries, chefs plan, crew cooks, counter remembers, storeroom stores. Next time a query is slow, ask who in the kitchen is stuck."]]});
 // id: [label, x, y, width, height]
-const N={client:["Application",130,14,140,42],protocol:["Protocol layer: SNI and TDS",20,78,360,42],
+const N={client:["Application",130,4,140,34],protocol:["Protocol layer: SNI and TDS",20,78,360,42],
 parser:["Parser",26,176,80,48],algebrizer:["Algebrizer",114,176,80,48],optimizer:["Optimizer",202,176,80,48],executor:["Query|executor",290,176,80,48],
 access:["Access|methods",26,286,80,52],lock:["Lock|manager",114,286,80,52],txn:["Transaction|manager",202,286,80,52],logm:["Log|manager",290,286,80,52],
 plan:["Plan cache",44,386,150,40],data:["Data cache",206,386,150,40],ckpt:["🎁 Checkpoint",36,456,160,46],lazy:["🎁 Lazy writer",204,456,160,46],
@@ -237,7 +238,7 @@ function diagram(){
     const shape=disk?`<path d="M${x} ${y+10}a${w/2} 10 0 0 1 ${w} 0v${ht-20}a${w/2} 10 0 0 1 ${-w} 0z"/><path fill="none" d="M${x} ${y+10}a${w/2} 10 0 0 0 ${w} 0"/>`:`<rect x="${x}" y="${y}" width="${w}" height="${ht}" rx="10"/>`;
     return `<g class="n" data-n="${id}">${shape}<text text-anchor="middle">${lines.map((l,k)=>`<tspan x="${x+w/2}" y="${y+ht/2+5+(disk?6:0)+(k-(lines.length-1)/2)*16}">${l}</tspan>`).join("")}</text></g>`;
   };
-  return `<svg class="arch" viewBox="0 0 400 600" role="img" aria-label="SQL Server architecture diagram">${group("Relational engine",138,100,"#5e60a0")}${group("Storage engine",254,196,"#3f7a85")}<rect x="32" y="354" width="336" height="84" rx="12" fill="#d2a464" fill-opacity=".16" stroke="#d2a464" stroke-dasharray="5 4"/><text x="44" y="375" class="gt">Buffer pool (memory)</text><rect x="20" y="462" width="360" height="34" rx="10" fill="#8a5f8f" fill-opacity=".16" stroke="#8a5f8f"/><text x="200" y="484" text-anchor="middle" class="gt">SQLOS: scheduling, memory, I/O</text><path class="pipe" d="M200 56V78M200 120V138M200 238V254M110 438V520M290 338V520"/>${Object.entries(N).map(node).join("")}<path class="lead"/><path class="trail"/><g class="packet"><rect x="-44" y="-11" width="88" height="22" rx="11"/><text text-anchor="middle" y="4"></text></g></svg>`;
+  return `<svg class="arch" viewBox="0 0 400 600" role="img" aria-label="SQL Server architecture diagram">${group("Relational engine",138,100,"#5e60a0")}${group("Storage engine",254,196,"#3f7a85")}<rect x="32" y="354" width="336" height="84" rx="12" fill="#d2a464" fill-opacity=".16" stroke="#d2a464" stroke-dasharray="5 4"/><text x="44" y="375" class="gt">Buffer pool (memory)</text><rect x="20" y="462" width="360" height="34" rx="10" fill="#8a5f8f" fill-opacity=".16" stroke="#8a5f8f"/><text x="200" y="484" text-anchor="middle" class="gt">SQLOS: scheduling, memory, I/O</text><path class="pipe" d="M200 38V78M200 120V138M200 238V254M110 438V520M290 338V520"/>${Object.entries(N).map(node).join("")}<path class="lead"/><path class="trail"/><g class="packet"><rect x="-44" y="-11" width="88" height="22" rx="11"/><text text-anchor="middle" y="4"></text></g></svg>`;
 }
 // One funny example per query, with a joke for every step
 const examples={
@@ -256,48 +257,54 @@ UPDATE:{5:["LCK_M_U / LCK_M_X","Another session holds a conflicting lock. This i
 9:["WRITELOG","The commit waits for the log records to reach disk."]}};
 let ptimer,watcher,ac,muted=false,quietUntil=0,topTimer;
 // Short sounds made in the browser, no audio files needed
+let fx;
+function freshBus(){
+  if(fx)fx.disconnect();
+  fx=ac.createGain();fx.connect(ac.destination);return fx;
+}
 function beep(notes,len){
   if(muted||!ac)return;
+  const out=freshBus();
   // Take turns: the marimba rests while a step sound plays
   const wait=.24;
   quietUntil=ac.currentTime+wait+notes.length*len+len*.6+.2;
   notes.forEach((hz,k)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+wait+k*len;
     o.type="triangle";o.frequency.value=hz;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+len*1.6);
-    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len*1.6)});
+    o.connect(g).connect(out);o.start(t);o.stop(t+len*1.6)});
 }
 // Ta-da for the surprise add-ons
 function surprise(){
   if(muted||!ac)return;
+  const out=freshBus();
   const now=ac.currentTime+.2;
   quietUntil=now+1.1;
   [[0,.12,523,"square",.06],[.15,.55,784,"square",.06],[.15,.55,1047,"sine",.16]].forEach(([d,len,hz,type,vol])=>{const o=ac.createOscillator(),g=ac.createGain(),t=now+d;
     o.type=type;o.frequency.value=hz;
     g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
-    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)});
+    o.connect(g).connect(out);o.start(t);o.stop(t+len)});
 }
-// Duck quack for each new step
-function quack(){
+// Soft ding for each new step
+function ding(){
   if(muted||!ac)return;
-  const now=ac.currentTime+.2;
-  quietUntil=now+.45;
-  [[0,.12,300],[.15,.15,280]].forEach(([d,len,end])=>{const o=ac.createOscillator(),g=ac.createGain(),t=now+d;
-    o.type="sawtooth";o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(end,t+len);
-    g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
-    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)});
+  const out=freshBus(),t=ac.currentTime+.2,o=ac.createOscillator(),g=ac.createGain();
+  quietUntil=t+.45;
+  o.type="sine";o.frequency.value=880;
+  g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.08,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+.4);
+  o.connect(g).connect(out);o.start(t);o.stop(t+.42);
 }
-// "Robot thinking" while the animation is playing
+// Soft heartbeat while the animation is playing
 let chain;
 function chainStart(){
   clearInterval(chain);let k=0;
   chain=setInterval(()=>{
     if(muted||!ac||ac.currentTime<quietUntil)return;
     const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
-    const hz=[800,500,1100,650,0][k++%5];
+    const hz=[294,262,0,0,0][k++%5];
     if(!hz)return;
-    o.type="square";o.frequency.value=hz;
-    g.gain.setValueAtTime(.045,t);g.gain.exponentialRampToValueAtTime(.001,t+.07);
-    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.07);
-  },120);
+    o.type="sine";o.frequency.value=hz;
+    g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.07,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+.14);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.16);
+  },160);
 }
 function party(){
   if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
@@ -319,7 +326,11 @@ function player(){
     svg.querySelectorAll(".n").forEach(g=>{g.classList.toggle("on",g.dataset.n==id);g.classList.toggle("seen",seen.includes(g.dataset.n))});
     svg.querySelector(".packet").style.transform=`translate(${x}px,${y}px)`;
     svg.querySelector(".packet text").textContent=f;
-    trail.setAttribute("d",i?`M${point(steps[i-1][0])}L${x},${y}`:"");
+    const edge=k=>k=="client"?[200,38]:point(k);
+    const road=i?`M${edge(steps[i-1][0])}${id=="client"?"L"+point("protocol"):""}L${edge(id)}`:"";
+    trail.setAttribute("d",road);
+    const done=i==steps.length-1;
+    svg.classList.toggle("done",done);
     const name=k=>N[k][0].replace("|"," "),cap=box.querySelector(".cap"),[,nx,ny,nw]=N[id],[query,jokes]=examples[f];
     cap.innerHTML=`<code>${query}</code><small>Step ${i+1} of ${steps.length}</small><strong>${i?name(steps[i-1][0])+" → ":"Start: "}${name(id)}</strong><span>${text}</span><em>😄 ${jokes[i]}</em>`;
     const wait=waits[f][i];
@@ -335,7 +346,7 @@ function player(){
       if(i==steps.length-1){stop();beep([523,659,784,1047,784,1047],.13);party();if(f=="UPDATE")topTimer=setTimeout(()=>box.scrollIntoView({behavior:"smooth",block:"start"}),5000)}
       else if(f=="UPDATE"&&i==10){beep([659,880],.14);party()}
       else if(f=="UPDATE"&&(i==11||i==15))surprise();
-      else if(i)quack();
+      else if(i)ding();
       else beep([392,523,659],.11);
     }
     const tag=i==steps.length-1?"🎉 Session complete":f=="UPDATE"&&i==10?"✅ UPDATE completed":f=="UPDATE"&&i>10?"🎁 After the update, in the background":"";
@@ -349,10 +360,11 @@ function player(){
     ptimer=setInterval(()=>{if(i<flows[f].length-1){i++;show()}else stop()},6000);
   };
   const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  document.onvisibilitychange=()=>{if(document.hidden&&box.isConnected){stop();clearTimeout(topTimer);if(fx)fx.disconnect()}};
   box.onclick=e=>{
     const d=e.target.dataset;
     clearTimeout(topTimer);    if(e.target.tagName=="BUTTON"&&window.AudioContext){ac=ac||new AudioContext();ac.resume()}
-    if(d.a=="sound"){muted=!muted;e.target.textContent=muted?"🔇 Sound off":"🔊 Sound on";return}
+    if(d.a=="sound"){muted=!muted;if(muted&&fx)fx.disconnect();e.target.textContent=muted?"🔇 Sound off":"🔊 Sound on";return}
     if(d.f){stop();f=d.f;i=0;still?show():start()}
     else if(d.a=="play"){play.textContent=="Pause"?stop():start()}
     else if(d.a){stop();i=Math.max(0,Math.min(flows[f].length-1,i+(d.a=="next"?1:-1)));show()}
