@@ -149,6 +149,34 @@ header .cta{padding:7px 16px;font-size:.85rem;border-radius:99px}
 header nav{margin-left:auto;margin-right:0}
 .tools{scroll-margin-top:80px}
 @media(max-width:700px){header nav{justify-content:flex-end}}
+.n[data-n="ckpt"],.n[data-n="lazy"]{opacity:0;transform:scale(.2) rotate(-20deg);transform-box:fill-box;transform-origin:center;transition:opacity .4s,transform .6s cubic-bezier(.3,1.9,.5,1)}
+.n.open[data-n]{opacity:1;transform:none}
+.gift{border:2px dashed var(--red);border-radius:16px;padding:14px 18px;background:var(--card)}
+.gift summary{cursor:pointer;font-weight:700}
+article section{margin:36px 0;padding:24px;border:2px solid transparent;border-radius:24px;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(130deg,#7d5f93,#3f7a85,#d2a464) border-box;box-shadow:0 14px 40px #26314a1f}
+article section h2{margin:0 0 14px}
+@media(min-width:860px){article section{margin-left:-48px;margin-right:-48px;padding:28px 32px}}
+@media(max-width:500px){article section{padding:14px}}
+article>p:last-child{text-align:center;margin-top:36px}
+article>p:last-child .back{padding:13px 28px;border-radius:99px;background:var(--ink);color:var(--bg);text-decoration:none;box-shadow:0 8px 20px #0002;transition:transform .2s}
+article>p:last-child .back::before{content:"← "}
+article>p:last-child .back:hover,article>p:last-child .back:focus-visible{transform:translateY(-3px)}
+footer .wrap{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 10px}
+footer strong::after{content:" |";font-weight:400}
+@media(max-width:700px){
+header{padding:6px 0}
+header .wrap,header.small .wrap{flex-direction:column;align-items:stretch;gap:6px;width:calc(100% - 16px);max-width:none;padding:8px 6px;border-radius:18px}
+.brand{text-align:center;font-size:1.05rem}
+header nav{order:0;width:100%;margin:0;flex-wrap:nowrap;justify-content:space-between;gap:2px;font-size:.74rem}
+header nav a{padding:6px 7px;white-space:nowrap}
+.wrap{padding-left:14px;padding-right:14px}
+}
+@media(max-width:340px){header nav{font-size:.66rem}header nav a{padding:6px 4px}}
+@media(max-width:700px){
+.ctl{gap:4px}
+.ctl button{padding:6px 11px;font-size:.8rem}
+.cap{padding:10px;gap:2px;line-height:1.35}
+}
 </style>
 </head>
 <body>
@@ -157,7 +185,7 @@ header nav{margin-left:auto;margin-right:0}
 <div class="wrap">
 <main id="app"></main>
 </div>
-<footer><div class="wrap">© 2026 SQL Unplugged</div></footer>
+<footer><div class="wrap"><strong>Made by Sarath</strong><span>“Learn SQL today, so tomorrow you can blame the query with confidence.” 😄</span></div></footer>
 <script>
 // Paste your writing into "s": [heading, text, optional SQL]
 const soon=[["Your heading","Your content for this topic goes here."]];
@@ -169,42 +197,31 @@ const posts=[
 ["deadlocks","Deadlocks","Administration","#55608f","#3f7a85","Msg 1205"],
 ["backup","Backups and restores","Administration","#4a7862","#3d6e7c","BACKUP DATABASE"]
 ].map(([id,t,cat,a,b,code])=>({id,t,cat,c:`linear-gradient(120deg,${a},${b})`,code,d:"Your short summary goes here.",s:soon}));
-posts.unshift({id:"architecture",t:"SQL Server Architecture",cat:"Architecture",c:"linear-gradient(120deg,#7d5f93,#55608f)",code:"SELECT → engine → pages",d:"Follow a query through SQL Server, step by step.",s:[
-["The big picture","An application talks to SQL Server using the TDS protocol. The Database Engine has two main parts: the relational engine decides how to run a query, and the storage engine reads and changes the data."],
-["Relational engine","It reuses a cached plan when it can. Otherwise it parses the query, binds object names and lets the optimizer choose a plan, which the query executor runs."],
-["Storage engine and memory","Data is stored in 8 KB pages. Pages are read and changed in the buffer pool, a cache in memory, rather than directly on disk."],
-["Write-ahead logging","Log records describing a change reach the log file before the changed page reaches the data file. With default durability, a commit waits for that log write."]]});
+posts.unshift({id:"architecture",t:"SQL Server Architecture",cat:"Architecture",c:"linear-gradient(120deg,#7d5f93,#55608f)",code:"SELECT Biryani FROM dbo.Menu",d:"Your query walks into a restaurant. Here is what happens next.",s:[
+["Welcome to Restaurant SQL Server","You shout “One biryani!” and it appears. Magic? No. Behind that kitchen door a whole team is working, mostly without a thank you. Meet them."],
+["Protocol layer: the waiter","Your application and SQL Server talk using TDS (Tabular Data Stream). The waiter carries your order in and brings the food out. He does not cook. Please stop asking him."],
+["Relational engine: the head chef’s team","This team decides HOW your order will be cooked.<br><br><b>Parser:</b> checks your grammar. Write SELEC and you are sent straight back.<br><b>Algebrizer:</b> checks that the tables and columns really exist. No, we do not serve dbo.Unicorn.<br><b>Optimizer:</b> compares ways to cook the dish and picks a cheap, good enough one. It will not spend all day searching for perfection.<br><b>Query executor:</b> follows that plan and gets the work done."],
+["Storage engine: the kitchen crew","This crew actually handles the data.<br><br><b>Access methods:</b> know where to find the rows.<br><b>Lock manager:</b> “Someone is using this pan. Wait your turn.”<br><b>Transaction manager:</b> the whole order succeeds or none of it does. No half biryani.<br><b>Log manager:</b> writes changes in the order book before anyone can claim it never happened."],
+["Buffer pool: the kitchen counter","Memory is the counter right beside the chef. The <b>data cache</b> keeps 8 KB pages ready to use. The <b>plan cache</b> keeps recipes, so the chef need not think them up again."],
+["Data files: the storeroom","The <b>.mdf</b> is the primary data file and <b>.ndf</b> files are optional extra storerooms. The log lives separately in the <b>.ldf</b> file. Walking to the storeroom is slow, which is why the counter matters.","-- See your own storerooms\nSELECT name, type_desc, physical_name\nFROM sys.database_files;"],
+["One more thing…","<details class='gift'><summary>🎁 Surprise: what happens after “success”? Tap to open</summary><p><b>Dirty pages (unwashed plates):</b> changed in the buffer pool but not yet written to the data file. The log, written first, protects the change.</p><p><b>Checkpoint (scheduled cleaner):</b> writes a database’s dirty pages to the data files from time to time. The pages stay in memory, now clean, and recovery gets shorter.</p><p><b>Lazy writer (manager who needs space):</b> frees memory when it runs short, removing pages not used recently. Dirty ones are written to disk first.</p></details>"],
+["The bill, please","Waiter carries, chefs plan, crew cooks, counter remembers, storeroom stores. Next time a query is slow, ask who in the kitchen is stuck."]]});
 // id: [label, x, y, width, height]
 const N={client:["Application",130,14,140,42],protocol:["Protocol layer: SNI and TDS",20,78,360,42],
-parser:["Parser and|algebrizer",32,170,104,52],optimizer:["Optimizer",148,170,104,52],executor:["Query|executor",264,170,104,52],
-access:["Access|methods",32,286,104,52],lock:["Lock|manager",148,286,104,52],txn:["Transaction|manager",264,286,104,52],
-plan:["Plan cache",44,386,150,40],data:["Data cache",206,386,150,40],
+parser:["Parser",26,176,80,48],algebrizer:["Algebrizer",114,176,80,48],optimizer:["Optimizer",202,176,80,48],executor:["Query|executor",290,176,80,48],
+access:["Access|methods",26,286,80,52],lock:["Lock|manager",114,286,80,52],txn:["Transaction|manager",202,286,80,52],logm:["Log|manager",290,286,80,52],
+plan:["Plan cache",44,386,150,40],data:["Data cache",206,386,150,40],ckpt:["🎁 Checkpoint",36,456,160,46],lazy:["🎁 Lazy writer",204,456,160,46],
 mdf:["Data files|.mdf / .ndf",40,520,140,62],ldf:["Log file|.ldf",220,520,140,62]};
 const flows={
 SELECT:[
-["client","Your application sends a SELECT statement to ask for some rows."],
-["protocol","The statement travels in TDS packets. The protocol layer receives it and passes it to the Database Engine."],
-["plan","SQL Server looks for a saved plan for this query, so it can avoid compiling again. This time there is none."],
-["parser","The parser checks the syntax. The algebrizer confirms that the tables and columns exist."],
-["optimizer","The optimizer compares possible ways to run the query, picks a low-cost plan and caches it."],
-["executor","The query executor runs the plan, operator by operator."],
-["access","The executor asks the storage engine for rows. Access methods work out which pages are needed."],
-["data","The buffer manager checks memory for the page. It is not there."],
-["mdf","The 8 KB page is read from the data file. This is a physical read."],
-["data","The page is placed in the data cache, so the next query can read it from memory."],
-["client","The matching rows are sent back through the protocol layer to your application."]],
+["client","The application sends a SELECT."],["protocol","The request travels in TDS packets."],["plan","SQL Server looks for a cached plan. None yet."],["parser","The parser checks the syntax of the query."],["algebrizer","The algebrizer checks that tables and columns exist and resolves their data types."],["optimizer","The optimizer picks a plan and caches it."],["executor","The query executor runs the plan."],["access","Access methods work out which pages are needed."],["data","The page is not in the data cache."],["mdf","The page is read from the data file."],["data","The page stays in memory for next time."],["client","The rows are returned."]],
 UPDATE:[
-["client","Your application sends an UPDATE. With autocommit, this one statement is its own transaction."],
-["protocol","The protocol layer receives the TDS packets and passes the request on."],
-["plan","A saved plan is found, so compiling is skipped."],
-["executor","The query executor starts running the plan."],
-["access","Access methods locate the row that has to change."],
-["lock","The lock manager locks the data so that other sessions cannot change it at the same time."],
-["data","The page is loaded into memory if needed and changed there. It is now a dirty page."],
-["txn","The change is recorded as log records, and the commit begins."],
-["ldf","The log records are written to the log file on disk. This protects the change if the server stops."],
-["client","The commit is complete and your application is told it succeeded."],
-["mdf","Later, typically at a checkpoint, the dirty page is written to the data file."]]};
+["client","The application sends an UPDATE (autocommit)."],["protocol","The request travels in TDS packets."],["plan","A cached plan is reused."],["executor","The query executor runs the plan."],["access","Access methods locate the row."],["lock","The lock manager protects the data."],["data","The page is loaded if needed and changed in memory."],["txn","The transaction manager handles the commit."],["logm","The log manager flushes the log records."],["ldf","The records are safely in the log file."],["client","Success is reported."],["ckpt","🎉 Surprise unlocked! Later, a checkpoint starts. Our changed page is still a dirty page."],
+["data","The checkpoint finds dirty pages: changed in memory, not yet in the data file."],
+["mdf","It writes them to the data files. The log was already written first."],
+["data","The page stays in memory, now clean. Recovery after a restart is shorter."],
+["lazy","🎉 Another surprise! If memory runs low, the lazy writer wakes up."],
+["data","It removes pages not used recently. A dirty one is written to disk first."]]};
 function diagram(){
   const group=(t,y,ht,c)=>`<rect x="20" y="${y}" width="360" height="${ht}" rx="16" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-width="2"/><text x="34" y="${y+22}" class="gt">${t}</text>`;
   const node=([id,[label,x,y,w,ht]])=>{
@@ -212,12 +229,12 @@ function diagram(){
     const shape=disk?`<path d="M${x} ${y+10}a${w/2} 10 0 0 1 ${w} 0v${ht-20}a${w/2} 10 0 0 1 ${-w} 0z"/><path fill="none" d="M${x} ${y+10}a${w/2} 10 0 0 0 ${w} 0"/>`:`<rect x="${x}" y="${y}" width="${w}" height="${ht}" rx="10"/>`;
     return `<g class="n" data-n="${id}">${shape}<text text-anchor="middle">${lines.map((l,k)=>`<tspan x="${x+w/2}" y="${y+ht/2+5+(disk?6:0)+(k-(lines.length-1)/2)*16}">${l}</tspan>`).join("")}</text></g>`;
   };
-  return `<svg class="arch" viewBox="0 0 400 600" role="img" aria-label="SQL Server architecture diagram">${group("Relational engine",138,100,"#5e60a0")}${group("Storage engine",254,196,"#3f7a85")}<rect x="32" y="354" width="336" height="84" rx="12" fill="#d2a464" fill-opacity=".16" stroke="#d2a464" stroke-dasharray="5 4"/><text x="44" y="375" class="gt">Buffer pool (memory)</text><rect x="20" y="462" width="360" height="34" rx="10" fill="#8a5f8f" fill-opacity=".16" stroke="#8a5f8f"/><text x="200" y="484" text-anchor="middle" class="gt">SQLOS: scheduling, memory, I/O</text><path class="pipe" d="M200 56V78M200 120V138M200 238V254M110 438V520M290 338V520"/>${Object.entries(N).map(node).join("")}<path class="lead"/><path class="trail"/><g class="packet"><rect x="-32" y="-11" width="64" height="22" rx="11"/><text text-anchor="middle" y="4"></text></g></svg>`;
+  return `<svg class="arch" viewBox="0 0 400 600" role="img" aria-label="SQL Server architecture diagram">${group("Relational engine",138,100,"#5e60a0")}${group("Storage engine",254,196,"#3f7a85")}<rect x="32" y="354" width="336" height="84" rx="12" fill="#d2a464" fill-opacity=".16" stroke="#d2a464" stroke-dasharray="5 4"/><text x="44" y="375" class="gt">Buffer pool (memory)</text><rect x="20" y="462" width="360" height="34" rx="10" fill="#8a5f8f" fill-opacity=".16" stroke="#8a5f8f"/><text x="200" y="484" text-anchor="middle" class="gt">SQLOS: scheduling, memory, I/O</text><path class="pipe" d="M200 56V78M200 120V138M200 238V254M110 438V520M290 338V520"/>${Object.entries(N).map(node).join("")}<path class="lead"/><path class="trail"/><g class="packet"><rect x="-44" y="-11" width="88" height="22" rx="11"/><text text-anchor="middle" y="4"></text></g></svg>`;
 }
 // One funny example per query, with a joke for every step
 const examples={
-SELECT:["SELECT Biryani FROM dbo.OfficeFridge;",["Hungry developer: “Is my biryani still there?”","The security guard takes the question inside.","“Has anyone asked about biryani before?” Nobody. Suspicious.","Grammar police: “Fridge exists. Biryani is a real column. Proceed.”","The planner: “Check one shelf, or search the whole fridge?”","The doer rolls up sleeves. “Leave it to me.”","The librarian of shelves works out where to look.","Quick look in the lunch bag on the desk. Empty!","Long walk to the fridge. Disk is always the long walk.","Biryani now stays on the desk, for the next hungry person.","Found it! Served hot, before the manager sees."]],
-UPDATE:["UPDATE dbo.Employees SET Salary = Salary * 2 WHERE Name = 'Me';",["Brave employee presses F5 and looks around nervously.","The request reaches reception. Nobody has fainted yet.","“Salary hike again? We already have a plan for this.”","The doer: “Doubling? Bold. Very bold.”","Searching for ‘Me’ in the employee list.","Do not disturb! HR cannot touch this row right now.","Salary doubled in memory. Do not buy the car yet.","Writing it in the diary: old salary, new salary.","Saved in ink. Even a power cut cannot take it away.","“Committed!” The happy dance begins.","The official file catches up. Now go and buy the chai."]]};
+SELECT:["SELECT Biryani FROM dbo.Menu;",["“One biryani, fast. I skipped breakfast.”","The waiter writes it down and runs to the kitchen.","“Have we cooked this before?” Blank faces all round.","“Spelled right? A sentence that makes sense? Miracle.”","“Biryani is on the menu, and Menu is real. Proceed.”","Chef: “One pot, or search every vessel? One pot.” Recipe saved.","“Recipe received. Apron on. Stand back.”","The shelf expert: “Third rack, behind the pickle.”","Counter check: only an empty plate.","The long walk to the storeroom. Everyone sighs.","A full pot now sits on the counter. Smart.","Served hot! Customer forgets to say thank you."]],
+UPDATE:["UPDATE dbo.Orders SET Extra = 'Leg piece' WHERE TableNo = 5;",["Table 5: “Actually, add a leg piece.”","The waiter rolls his eyes, politely.","“Customers changing orders? We have a recipe for that.”","“On it. No drama.”","Finding table 5 among all the hungry people.","“Hands off! This order is being changed.”","Leg piece added on the counter. Smells final.","Manager: “All of it, or none of it.”","Writing it in the order book, quickly.","In ink. Table 5 cannot deny it later.","“Your leg piece is confirmed, sir.”","The cleaner arrives, right on schedule.","“Who left this unwashed plate?” That is our dirty page.","Storeroom register updated. Very satisfying.","The plate stays on the counter, now sparkling.","Manager: “There is no space on this counter!”","“Nobody touched this dish in ages. Out!”"]]};
 let ptimer,watcher;
 function player(){
   clearInterval(ptimer);if(watcher)watcher.disconnect();
@@ -239,9 +256,10 @@ function player(){
     cap.innerHTML=`<code>${query}</code><small>Step ${i+1} of ${steps.length}</small><strong>${i?name(steps[i-1][0])+" → ":"Start: "}${name(id)}</strong><span>${text}</span><em>😄 ${jokes[i]}</em>`;
     cap.classList.remove("pop");void cap.offsetWidth;cap.classList.add("pop");
     svg.querySelector(".lead").setAttribute("d",`M${nx+nw} ${ny+8}H400`);
+    svg.querySelectorAll('[data-n="ckpt"],[data-n="lazy"]').forEach(g=>g.classList.toggle("open",steps.slice(0,i+1).some(s=>s[0]==g.dataset.n)));
     const at=(ny+8)*svg.clientHeight/600,top=Math.max(0,Math.min(at-40,svg.clientHeight-cap.offsetHeight));
     cap.style.setProperty("--top",top+"px");cap.style.setProperty("--a",at-top+"px");
-    if(moved){const r=svg.querySelector(".n.on").getBoundingClientRect();if(r.top<130||r.bottom>innerHeight-60)scrollBy({top:r.top-innerHeight*.35,behavior:"smooth"})}
+    if(moved){const r=svg.querySelector(".n.on").getBoundingClientRect();if(r.top<130||r.bottom>innerHeight-(innerWidth<=700?cap.offsetHeight+20:60))scrollBy({top:r.top-innerHeight*.35,behavior:"smooth"})}
     moved=true;
     box.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f==f));
   };
@@ -290,7 +308,7 @@ function route(){
   clearInterval(timer);
   const p=posts.find(x=>"#"+x.id==location.hash);
   if(!p)home();
-  else app.innerHTML=`<article><a class="back" href="#home">Back to all articles</a><h1>${p.t}</h1><small>${p.cat}</small>${p.s.map(s=>`<h2>${s[0]}</h2><p>${s[1]}</p>${s[2]?`<pre><code>${esc(s[2])}</code></pre>`:""}`).join("")}<p><a class="back" href="#home">Back to all articles</a></p></article>`;
+  else app.innerHTML=`<article><h1>${p.t}</h1><small>${p.cat}</small>${p.s.map(s=>`<h2>${s[0]}</h2><p>${s[1]}</p>${s[2]?`<pre><code>${esc(s[2])}</code></pre>`:""}`).join("")}<p><a class="back" href="#home">Back to all articles</a></p></article>`;
   scrollTo(0,0);
 }
 addEventListener("hashchange",route);route();
